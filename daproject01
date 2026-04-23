@@ -1,0 +1,183 @@
+import tkinter as tk
+from tkinter import messagebox
+
+# ===================== KNAPSACK =====================
+def knapsack(players, budget):
+    n = len(players)
+    dp = [[0]*(budget+1) for _ in range(n+1)]
+
+    for i in range(1, n+1):
+        name, cost, value = players[i-1]
+        for w in range(budget+1):
+            if cost <= w:
+                dp[i][w] = max(value + dp[i-1][w-cost], dp[i-1][w])
+            else:
+                dp[i][w] = dp[i-1][w]
+
+    res = []
+    w = budget
+    for i in range(n, 0, -1):
+        if dp[i][w] != dp[i-1][w]:
+            res.append(players[i-1])
+            w -= players[i-1][1]
+
+    return res, dp[n][budget]
+
+# ===================== DIJKSTRA =====================
+def dijkstra(graph, start):
+    dist = {node: float('inf') for node in graph}
+    dist[start] = 0
+    visited = set()
+
+    while len(visited) < len(graph):
+        min_node = None
+        for node in graph:
+            if node not in visited:
+                if min_node is None or dist[node] < dist[min_node]:
+                    min_node = node
+
+        visited.add(min_node)
+
+        for neighbor, weight in graph[min_node].items():
+            if dist[min_node] + weight < dist[neighbor]:
+                dist[neighbor] = dist[min_node] + weight
+
+    return dist
+
+# ===================== BELLMAN FORD =====================
+def bellman_ford(graph, start):
+    dist = {node: float('inf') for node in graph}
+    dist[start] = 0
+
+    edges = []
+    for u in graph:
+        for v, w in graph[u].items():
+            edges.append((u, v, w))
+
+    for _ in range(len(graph)-1):
+        for u, v, w in edges:
+            if dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+
+    return dist
+
+# ===================== TSP (Simple) =====================
+def tsp(graph, start):
+    import itertools
+    nodes = list(graph.keys())
+    nodes.remove(start)
+
+    min_cost = float('inf')
+    best_path = []
+
+    for perm in itertools.permutations(nodes):
+        cost = 0
+        current = start
+
+        for nxt in perm:
+            cost += graph[current][nxt]
+            current = nxt
+
+        cost += graph[current][start]
+
+        if cost < min_cost:
+            min_cost = cost
+            best_path = [start] + list(perm) + [start]
+
+    return best_path, min_cost
+
+# ===================== DATA =====================
+players = [
+    ("Virat", 50, 90),
+    ("Rohit", 40, 80),
+    ("Dhoni", 30, 70),
+    ("Hardik", 20, 60),
+    ("Gill", 25, 75)
+]
+
+graph = {
+    "Delhi": {"Mumbai": 10, "Chennai": 20, "Kolkata": 25},
+    "Mumbai": {"Delhi": 10, "Chennai": 15, "Kolkata": 30},
+    "Chennai": {"Delhi": 20, "Mumbai": 15, "Kolkata": 18},
+    "Kolkata": {"Delhi": 25, "Mumbai": 30, "Chennai": 18}
+}
+
+# ===================== FUNCTIONS =====================
+def run_knapsack():
+    try:
+        budget = int(entry_budget.get())
+    except:
+        messagebox.showerror("Error", "Enter valid budget")
+        return
+
+    team, score = knapsack(players, budget)
+    output.delete(1.0, tk.END)
+
+    output.insert(tk.END, "=== BEST TEAM ===\n")
+    for p in team:
+        output.insert(tk.END, f"{p[0]} | Cost:{p[1]} | Score:{p[2]}\n")
+    output.insert(tk.END, f"\nTotal Score: {score}\n")
+
+
+def run_dijkstra():
+    start = city_var.get()
+    dist = dijkstra(graph, start)
+
+    output.insert(tk.END, f"\n=== DIJKSTRA ({start}) ===\n")
+    for k, v in dist.items():
+        output.insert(tk.END, f"{k} -> {v}\n")
+
+
+def run_bellman():
+    start = city_var.get()
+    dist = bellman_ford(graph, start)
+
+    output.insert(tk.END, f"\n=== BELLMAN-FORD ({start}) ===\n")
+    for k, v in dist.items():
+        output.insert(tk.END, f"{k} -> {v}\n")
+
+
+def run_tsp():
+    start = city_var.get()
+    path, cost = tsp(graph, start)
+
+    output.insert(tk.END, f"\n=== TSP ROUTE ===\n")
+    output.insert(tk.END, f"Path: {' -> '.join(path)}\n")
+    output.insert(tk.END, f"Cost: {cost}\n")
+
+# ===================== UI =====================
+root = tk.Tk()
+root.title("Cricket Optimization System (Advanced)")
+root.geometry("700x600")
+root.configure(bg="#0f172a")
+
+# Title
+tk.Label(root, text="Cricket Optimization System", font=("Arial", 20, "bold"), fg="white", bg="#0f172a").pack(pady=10)
+
+# Budget Section
+frame1 = tk.Frame(root, bg="#1e293b", padx=10, pady=10)
+frame1.pack(pady=10)
+
+tk.Label(frame1, text="Enter Budget:", fg="white", bg="#1e293b").pack()
+entry_budget = tk.Entry(frame1)
+entry_budget.pack()
+
+tk.Button(frame1, text="Optimize Team (Knapsack)", command=run_knapsack, bg="#22c55e").pack(pady=5)
+
+# Graph Section
+frame2 = tk.Frame(root, bg="#1e293b", padx=10, pady=10)
+frame2.pack(pady=10)
+
+tk.Label(frame2, text="Select City:", fg="white", bg="#1e293b").pack()
+city_var = tk.StringVar(value="Delhi")
+tk.OptionMenu(frame2, city_var, "Delhi", "Mumbai", "Chennai", "Kolkata").pack()
+
+tk.Button(frame2, text="Dijkstra", command=run_dijkstra, bg="#3b82f6").pack(pady=3)
+tk.Button(frame2, text="Bellman-Ford", command=run_bellman, bg="#f59e0b").pack(pady=3)
+tk.Button(frame2, text="TSP Route", command=run_tsp, bg="#ef4444").pack(pady=3)
+
+# Output
+output = tk.Text(root, height=18, width=80, bg="#020617", fg="#22c55e")
+output.pack(pady=10)
+
+root.mainloop()
